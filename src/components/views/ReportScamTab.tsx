@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Flag,
   ShieldAlert,
   CheckCircle2,
   Upload,
@@ -12,9 +11,7 @@ import {
   Database,
   ShieldCheck,
   Building2,
-  Info,
   Clock,
-  AlertTriangle
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 
@@ -22,53 +19,88 @@ export default function ReportScamTab() {
   const [scamType, setScamType] = useState('SMS Phishing');
   const [scammersNumber, setScammersNumber] = useState('');
   const [description, setDescription] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { showToast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!scammersNumber.trim() || !description.trim()) {
-      showToast('warning', 'Incomplete Form', 'Please fill in the scammer phone number and details.');
+      showToast(
+        'warning',
+        'Incomplete Form',
+        'Please fill in the scammer phone number and details.'
+      );
       return;
     }
 
-    // Save report to LocalStorage & History Database
+    setIsSubmitting(true);
     try {
-      const newReport = {
-        id: `report-${Date.now()}`,
-        type: scamType.includes('SMS') ? 'SMS' : scamType.includes('WhatsApp') ? 'WhatsApp' : 'Call',
-        title: `${scamType}: ${scammersNumber}`,
-        preview: description,
-        riskScore: 98,
-        riskLevel: 'High Risk',
-        timestamp: 'Just now'
-      };
-
-      const existingHistory = JSON.parse(localStorage.getItem('safebank_user_history') || '[]');
-      localStorage.setItem('safebank_user_history', JSON.stringify([newReport, ...existingHistory]));
-
-      // Call backend API endpoint if server is online
-      fetch('http://localhost:8000/report-scam', {
+      const res = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          scam_type: scamType,
-          scammer_contact: scammersNumber,
-          description: description
-        })
-      }).catch(() => {});
-    } catch (err) {
-      console.warn('LocalStorage save error', err);
-    }
+          scamType,
+          targetIdentifier: scammersNumber.trim(),
+          description: description.trim(),
+        }),
+      });
 
-    setIsSubmitted(true);
-    showToast('success', 'Scam Report Saved!', 'Logged in SafeBank Threat Intelligence & User History.');
-    
-    setTimeout(() => {
-      setIsSubmitted(false);
-      setScammersNumber('');
-      setDescription('');
-    }, 6000);
+      if (res.status === 401) {
+        // Save locally for unauthenticated session while prompting user
+        const newReport = {
+          id: `report-${Date.now()}`,
+          type: scamType.includes('SMS')
+            ? 'SMS'
+            : scamType.includes('WhatsApp')
+            ? 'WhatsApp'
+            : 'Call',
+          title: `${scamType}: ${scammersNumber.trim()}`,
+          preview: description.trim(),
+          riskScore: 98,
+          riskLevel: 'High Risk',
+          timestamp: 'Just now',
+        };
+        const existingHistory = JSON.parse(
+          localStorage.getItem('safebank_user_history') || '[]'
+        );
+        localStorage.setItem(
+          'safebank_user_history',
+          JSON.stringify([newReport, ...existingHistory])
+        );
+        showToast(
+          'info',
+          'Saved Locally (Sign in to Sync)',
+          'Sign in with Clerk to persist reports to your SafeBank AI MySQL account.'
+        );
+      } else if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        showToast(
+          'error',
+          'Submission Error',
+          errData.error || 'Unable to submit scam report.'
+        );
+        setIsSubmitting(false);
+        return;
+      } else {
+        showToast(
+          'success',
+          'Scam Report Saved!',
+          'Persisted to SafeBank Threat Intelligence & MySQL History.'
+        );
+      }
+
+      setIsSubmitted(true);
+      setTimeout(() => {
+        setIsSubmitted(false);
+        setScammersNumber('');
+        setDescription('');
+      }, 6000);
+    } catch {
+      showToast('error', 'Network Error', 'Unable to reach SafeBank AI reporting API.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -87,9 +119,8 @@ export default function ReportScamTab() {
         </p>
       </div>
 
-      {/* 🚨 1. DIRECT HELPLINE 1930 & CYBER CRIME PORTAL ACTION CARDS */}
+      {/* 1. DIRECT HELPLINE 1930 & CYBER CRIME PORTAL ACTION CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Helpline 1930 Call Card */}
         <div className="bg-gradient-to-br from-red-600 to-rose-700 rounded-3xl p-6 text-white shadow-lg shadow-red-600/20 flex flex-col justify-between space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -103,7 +134,7 @@ export default function ReportScamTab() {
               National Cyber Crime Helpline (1930)
             </h3>
             <p className="text-xs text-red-100 font-medium leading-relaxed">
-              If you lost money in financial fraud, call immediately within 24 hours (Golden Hour) to freeze the fraudster's bank account!
+              If you lost money in financial fraud, call immediately within 24 hours (Golden Hour) to freeze the fraudster&apos;s bank account!
             </p>
           </div>
 
@@ -116,7 +147,6 @@ export default function ReportScamTab() {
           </a>
         </div>
 
-        {/* Official Cyber Crime Portal Card */}
         <div className="bg-gradient-to-br from-slate-900 to-indigo-950 rounded-3xl p-6 text-white shadow-lg shadow-slate-900/20 flex flex-col justify-between space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -146,11 +176,11 @@ export default function ReportScamTab() {
         </div>
       </div>
 
-      {/* 📍 2. WHERE THIS INFORMATION GOES (EXPLANATION BANNER) */}
+      {/* 2. WHERE THIS INFORMATION GOES */}
       <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-3xl p-5 space-y-3">
         <div className="flex items-center gap-2 text-indigo-950 font-bold text-xs">
           <Database className="w-4 h-4 text-[#5345ED]" />
-          <span>Where does your report information go & get saved?</span>
+          <span>Where does your report information go &amp; get saved?</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700">
@@ -160,7 +190,7 @@ export default function ReportScamTab() {
               1. Saved to Your Personal Account History
             </h4>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Saved locally and in PostgreSQL Prisma ORM DB. You can view all your submitted scam reports anytime under the <strong>History Tab</strong>.
+              Persisted in our SSL-secured MySQL Prisma ORM database. View all your submitted scam reports anytime under the <strong>History Tab</strong>.
             </p>
           </div>
 
@@ -170,27 +200,26 @@ export default function ReportScamTab() {
               2. SafeBank Threat Intelligence Engine
             </h4>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              The phone number/link is instantly added to our AI community threat database to automatically alert & block this scammer for all other users.
+              The reported handle or link is queued for admin verification and added to the community threat blacklist to protect other users.
             </p>
           </div>
         </div>
       </div>
 
-      {/* 📝 3. SCAM REPORT FORM */}
+      {/* 3. SCAM REPORT FORM */}
       <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6">
         {isSubmitted ? (
           <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-8 text-center space-y-3">
             <div className="w-14 h-14 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto shadow-md">
               <CheckCircle2 className="w-8 h-8 stroke-[2.5]" />
             </div>
-            <h3 className="text-lg font-bold text-emerald-900">Scam Report Logged & Saved!</h3>
+            <h3 className="text-lg font-bold text-emerald-900">Scam Report Logged &amp; Saved!</h3>
             <p className="text-xs text-emerald-800 font-medium max-w-md mx-auto">
-              Your report has been saved to your History Tab and added to the SafeBank AI National Threat Database to protect other users.
+              Your report has been recorded in SafeBank AI Threat Intelligence to help protect other users.
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Scam Type Selection */}
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-2">
                 Scam Type / Channel
@@ -213,25 +242,23 @@ export default function ReportScamTab() {
               </div>
             </div>
 
-            {/* Scammer's Phone Number or Link */}
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Scammer's Phone Number / Sender ID / Website Link
+                Scammer&apos;s Phone Number / Sender ID / Website Link
               </label>
               <input
                 type="text"
                 required
                 value={scammersNumber}
                 onChange={(e) => setScammersNumber(e.target.value)}
-                placeholder="e.g. +91 98765 43210 or http://sbi-kyc-fix.in"
+                placeholder="e.g. sbi-kyc-verify@ybl or http://sbi-kyc-fix.in"
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#5345ED] focus:bg-white transition-all shadow-xs"
               />
             </div>
 
-            {/* Incident Details */}
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Incident Description & Details
+                Incident Description &amp; Details
               </label>
               <textarea
                 rows={4}
@@ -243,24 +270,28 @@ export default function ReportScamTab() {
               />
             </div>
 
-            {/* Attach Screenshot */}
             <div>
               <label className="block text-xs font-bold text-slate-800 mb-1.5">
                 Attach Evidence Screenshot (Optional)
               </label>
               <div className="border-2 border-dashed border-slate-200 hover:border-indigo-300 rounded-2xl p-6 text-center bg-slate-50/50 cursor-pointer transition-colors">
                 <Upload className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-                <span className="text-xs font-bold text-slate-700 block">Click to upload screenshot</span>
-                <span className="text-[10px] text-slate-400 font-medium">PNG, JPG, up to 10MB</span>
+                <span className="text-xs font-bold text-slate-700 block">
+                  Click to upload screenshot
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium">
+                  PNG, JPG, up to 10MB
+                </span>
               </div>
             </div>
 
             <button
               type="submit"
-              className="w-full bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white text-xs font-bold py-4 px-4 rounded-2xl transition-all shadow-md shadow-red-600/20 flex items-center justify-center gap-2 cursor-pointer text-sm"
+              disabled={isSubmitting}
+              className="w-full bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white text-xs font-bold py-4 px-4 rounded-2xl transition-all shadow-md shadow-red-600/20 flex items-center justify-center gap-2 cursor-pointer text-sm disabled:opacity-60"
             >
               <Send className="w-4 h-4" />
-              <span>Submit Scam Report</span>
+              <span>{isSubmitting ? 'Submitting Report...' : 'Submit Scam Report'}</span>
             </button>
           </form>
         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, X, Printer, Download, CheckCircle2, AlertTriangle, FileText, Building2, PhoneCall } from 'lucide-react';
 import { ScamAnalysis } from '@/data/mockData';
@@ -16,6 +16,8 @@ export default function AuditReportPDFModal({
   onClose,
   analysis
 }: AuditReportPDFModalProps) {
+  const rawId = useId();
+  const auditCode = rawId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'AUDIT1';
   if (!isOpen) return null;
 
   const currentScore = analysis ? analysis.riskScore : 94;
@@ -67,7 +69,7 @@ export default function AuditReportPDFModal({
             <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-mono">
               <div>
                 <span className="text-slate-400 uppercase font-bold block text-[10px]">Report ID</span>
-                <span className="font-bold text-slate-900">#SB-AUDIT-{Date.now().toString().slice(-6)}</span>
+                <span className="font-bold text-slate-900">#SB-AUDIT-{auditCode}</span>
               </div>
               <div>
                 <span className="text-slate-400 uppercase font-bold block text-[10px]">Audit Timestamp</span>

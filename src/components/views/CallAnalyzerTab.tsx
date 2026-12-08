@@ -25,10 +25,29 @@ import {
 import { analyzeCall } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
 
+interface SpeechRecognitionResultChunk {
+  isFinal: boolean;
+  0: { transcript: string };
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultChunk>;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
 declare global {
   interface Window {
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
+    SpeechRecognition?: new () => SpeechRecognitionInstance;
+    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
   }
 }
 
@@ -100,7 +119,7 @@ export default function CallAnalyzerTab() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const { showToast } = useToast();
@@ -211,7 +230,7 @@ export default function CallAnalyzerTab() {
               recognition.interimResults = true;
               recognition.lang = 'en-IN'; // Multi-lingual Indian English / Hindi phonetic
 
-              recognition.onresult = (event: any) => {
+              recognition.onresult = (event: SpeechRecognitionEventLike) => {
                 let finalTranscript = '';
                 let interimTranscript = '';
 
@@ -230,7 +249,7 @@ export default function CallAnalyzerTab() {
                 }
               };
 
-              recognition.onerror = (event: any) => {
+              recognition.onerror = (event: { error: string }) => {
                 console.warn('[CallAnalyzer] Speech recognition error', event.error);
               };
 

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
-import { ClerkProvider } from "@clerk/nextjs";
+import { SafeClerkProvider } from "@/components/providers/SafeClerkProvider";
+
+export const dynamic = "force-dynamic";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,7 +18,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "SafeBank AI - AI Financial Safety Assistant for India",
-  description: "AI-powered digital banking scam detector for SMS phishing, WhatsApp lottery fraud, and Vishing call analysis.",
+  description:
+    "AI-powered digital banking scam detector for SMS phishing, WhatsApp lottery fraud, and Vishing call analysis.",
 };
 
 export default function RootLayout({
@@ -25,23 +28,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
+    <SafeClerkProvider>
       <html
         lang="en"
         suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       >
-        <body suppressHydrationWarning className="min-h-full flex flex-col relative overflow-x-hidden">
+        <body
+          suppressHydrationWarning
+          className="min-h-full flex flex-col relative overflow-x-hidden"
+        >
           {/* Ambient Glassmorphism Floating Glow Orbs */}
           <div className="ambient-orb-1" />
           <div className="ambient-orb-2" />
           <div className="ambient-orb-3" />
 
-          <ToastProvider>
-            {children}
-          </ToastProvider>
+          <ToastProvider>{children}</ToastProvider>
         </body>
       </html>
-    </ClerkProvider>
+    </SafeClerkProvider>
   );
 }

@@ -1,5 +1,5 @@
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
 }
 
 generator client {
@@ -7,36 +7,60 @@ generator client {
 }
 
 model User {
-  id              String            @id @default(uuid())
-  clerkId         String            @unique
-  email           String            @unique
-  name            String?
-  phone           String?
-  city            String?
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-  analyses        AnalysisHistory[]
-  scamReports     ScamReport[]
-  uploadedFiles   UploadedFile[]
+  id            String            @id @default(uuid())
+  clerkId       String            @unique
+  email         String            @unique
+  name          String?
+  phone         String?
+  city          String?
+  role          String            @default("user")
+  lastLoginAt   DateTime?
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  sessions      UserSession[]
+  analyses      AnalysisHistory[]
+  scamReports   ScamReport[]
+  feedbacks     UserFeedback[]
+  uploadedFiles UploadedFile[]
 
+  @@index([email])
+  @@index([role])
   @@map("users")
 }
 
-model AnalysisHistory {
-  id               String   @id @default(uuid())
-  userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type             String   // "SMS", "WhatsApp", "Call"
-  inputContent     String   @db.Text
-  riskScore        Int
-  riskLevel        String   // "High Risk", "Medium Risk", "Low Risk", "Safe"
-  scamCategory     String
-  confidence       Float    @default(99.0)
-  reasons          String[]
-  safetyAdvice     String[]
-  summary          String   @db.Text
-  createdAt        DateTime @default(now())
+model UserSession {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionToken String   @unique @db.VarChar(255)
+  ipAddress    String?  @db.VarChar(64)
+  userAgent    String?  @db.VarChar(512)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
 
+  @@index([userId, expiresAt])
+  @@map("user_sessions")
+}
+
+model AnalysisHistory {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String   // "SMS", "WhatsApp", "Call"
+  inputContent String   @db.Text
+  riskScore    Int
+  riskLevel    String   // "High Risk", "Medium Risk", "Low Risk", "Safe"
+  scamCategory String
+  confidence   Float    @default(99.0)
+  reasons      Json
+  safetyAdvice Json
+  summary      String   @db.Text
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([riskLevel])
   @@map("analysis_history")
 }
 
@@ -47,22 +71,59 @@ model ScamReport {
   scamType         String   // e.g. "SMS Phishing", "WhatsApp Fraud"
   targetIdentifier String   // Scammer number, URL or Header
   description      String   @db.Text
-  screenshotUrl    String?
-  status           String   @default("Pending Review") // "Pending Review", "Verified", "Reported to 1930"
+  screenshotUrl    String?  @db.VarChar(512)
+  status           String   @default("Pending Review") // "Pending Review", "Verified", "Blocked", "Forwarded to 1930", "Dismissed"
   createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
+  @@index([userId, createdAt])
+  @@index([status])
   @@map("scam_reports")
 }
 
-model UploadedFile {
+model ScamBlacklist {
   id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fileName   String
-  fileUrl    String
-  fileType   String   // "audio/mp3", "image/png", "text/plain"
-  fileSize   Int      // In bytes
+  targetType String   // "UPI VPA", "Phishing Domain", "Fake Officer Phone", "SMS Header"
+  target     String   @unique @db.VarChar(255)
+  riskScore  Int      @default(95)
+  status     String   @default("Blocked") // "Blocked", "Investigating", "Removed"
+  addedBy    String?  @db.VarChar(191)
+  notes      String?  @db.Text
   createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
+  @@index([status])
+  @@index([targetType])
+  @@map("scam_blacklist")
+}
+
+model UserFeedback {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String   @db.VarChar(191)
+  location  String   @db.VarChar(191)
+  rating    Int
+  category  String   @db.VarChar(128)
+  comment   String   @db.Text
+  verified  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([rating])
+  @@map("user_feedback")
+}
+
+model UploadedFile {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName  String
+  fileUrl   String
+  fileType  String   // "audio/mp3", "image/png", "text/plain"
+  fileSize  Int      // In bytes
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
   @@map("uploaded_files")
 }

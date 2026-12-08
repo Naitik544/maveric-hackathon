@@ -50,7 +50,7 @@ export default function SMSCheckerCard({ onAnalyze, selectedLanguage = 'en', onC
         `Risk Score: ${result.riskScore}%`
       );
       if (onAnalyze) onAnalyze(result);
-    } catch (err: any) {
+    } catch {
       setIsAnalyzing(false);
       setErrorMessage('Failed to analyze SMS. Please try again.');
       showToast('error', 'Analysis Error', 'Unable to complete SMS scan.');

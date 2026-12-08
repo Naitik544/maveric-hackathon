@@ -55,7 +55,7 @@ export default function CallAnalyzerCard({ onAnalyze, selectedLanguage = 'en', o
         `Risk Score: ${result.riskScore}%`
       );
       if (onAnalyze) onAnalyze(result);
-    } catch (err: any) {
+    } catch {
       setIsAnalyzing(false);
       showToast('error', 'Analysis Error', 'Unable to complete Call Audio scan.');
     }

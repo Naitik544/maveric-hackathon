@@ -3,7 +3,11 @@
 import React from 'react';
 import { Globe, ShieldCheck, ChevronDown, User, Menu, HelpCircle } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/data/mockData';
-import { SignInButton, UserButton, useUser } from '@clerk/nextjs';
+import {
+  SafeSignInButton,
+  SafeUserButton,
+  useSafeUser,
+} from '@/components/providers/SafeClerkProvider';
 import { getTranslation } from '@/lib/translations';
 
 interface TopNavProps {
@@ -17,10 +21,12 @@ export default function TopNav({
   selectedLanguage,
   setSelectedLanguage,
   onMobileMenuToggle,
-  onOpenTutorial
+  onOpenTutorial,
 }: TopNavProps) {
-  const currentLangObj = SUPPORTED_LANGUAGES.find(l => l.code === selectedLanguage) || SUPPORTED_LANGUAGES[0];
-  const { isSignedIn } = useUser();
+  const currentLangObj =
+    SUPPORTED_LANGUAGES.find((l) => l.code === selectedLanguage) ||
+    SUPPORTED_LANGUAGES[0];
+  const { isSignedIn } = useSafeUser();
   const t = getTranslation(selectedLanguage);
 
   return (
@@ -65,7 +71,7 @@ export default function TopNav({
 
         {/* Top Language Selector */}
         <div className="relative">
-          <button 
+          <button
             type="button"
             className="flex items-center gap-2 bg-slate-50 border border-slate-200 hover:bg-slate-100/80 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors"
           >
@@ -107,20 +113,14 @@ export default function TopNav({
         {/* Clerk Auth Integration */}
         <div className="pl-2 border-l border-slate-200 flex items-center gap-2">
           {isSignedIn ? (
-            <UserButton
-              appearance={{
-                elements: {
-                  avatarBox: "w-9 h-9 rounded-xl shadow-xs"
-                }
-              }}
-            />
+            <SafeUserButton />
           ) : (
-            <SignInButton mode="modal">
+            <SafeSignInButton>
               <button className="bg-[#5345ED] hover:bg-[#4335dc] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer">
                 <User className="w-3.5 h-3.5" />
                 <span>{t.topNav.signIn}</span>
               </button>
-            </SignInButton>
+            </SafeSignInButton>
           )}
         </div>
       </div>

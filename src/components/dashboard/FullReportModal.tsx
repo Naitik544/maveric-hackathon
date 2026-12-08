@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ShieldAlert, ShieldCheck, Download, Printer, CheckCircle2, AlertTriangle, FileText } from 'lucide-react';
 import { ScamAnalysis } from '@/data/mockData';
@@ -12,6 +12,8 @@ interface FullReportModalProps {
 }
 
 export default function FullReportModal({ isOpen, onClose, analysis }: FullReportModalProps) {
+  const rawId = useId();
+  const refCode = rawId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || '100420';
   if (!isOpen) return null;
 
   const isHighRisk = analysis.riskScore >= 70;
@@ -36,7 +38,7 @@ export default function FullReportModal({ isOpen, onClose, analysis }: FullRepor
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-900">SafeBank AI Detailed Fraud Audit</h3>
-                <p className="text-xs text-slate-500 font-medium">Report Reference ID: #SB-{Math.floor(100000 + Math.random() * 900000)}</p>
+                <p className="text-xs text-slate-500 font-medium">Report Reference ID: #SB-{refCode}</p>
               </div>
             </div>
 

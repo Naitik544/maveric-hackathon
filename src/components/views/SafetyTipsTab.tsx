@@ -22,7 +22,7 @@ import CyberSafetyQuiz from '@/components/dashboard/CyberSafetyQuiz';
 
 interface AccordionItem {
   id: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   title: string;
   badge: string;
   badgeColor: string;
@@ -189,7 +189,7 @@ export default function SafetyTipsTab() {
             Victim of Financial Fraud? Call 1930 Immediately
           </h2>
           <p className="text-xs text-indigo-100 font-medium leading-relaxed">
-            Report within the <strong>"Golden Hour"</strong> to freeze stolen funds before fraudsters cash out at ATMs or crypto exchanges.
+            Report within the <strong>&ldquo;Golden Hour&rdquo;</strong> to freeze stolen funds before fraudsters cash out at ATMs or crypto exchanges.
           </p>
         </div>
 

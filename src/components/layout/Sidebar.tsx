@@ -13,12 +13,12 @@ import {
   Shield,
   ChevronDown,
   X,
-  Star
+  Star,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES } from '@/data/mockData';
 import { getTranslation } from '@/lib/translations';
 
-export type NavTab = 
+export type NavTab =
   | 'dashboard'
   | 'sms-checker'
   | 'whatsapp-checker'
@@ -37,6 +37,7 @@ interface SidebarProps {
   setSelectedLanguage: (lang: string) => void;
   isMobileOpen?: boolean;
   setIsMobileOpen?: (open: boolean) => void;
+  isAdmin?: boolean;
 }
 
 export default function Sidebar({
@@ -45,11 +46,12 @@ export default function Sidebar({
   selectedLanguage,
   setSelectedLanguage,
   isMobileOpen = false,
-  setIsMobileOpen
+  setIsMobileOpen,
+  isAdmin = false,
 }: SidebarProps) {
   const t = getTranslation(selectedLanguage);
 
-  const NAV_ITEMS = [
+  const baseItems = [
     { id: 'dashboard' as NavTab, label: t.sidebar.dashboard, icon: LayoutDashboard },
     { id: 'sms-checker' as NavTab, label: t.sidebar.smsChecker, icon: MessageSquare },
     { id: 'whatsapp-checker' as NavTab, label: t.sidebar.whatsappChecker, icon: MessageCircle },
@@ -59,8 +61,11 @@ export default function Sidebar({
     { id: 'history' as NavTab, label: t.sidebar.history, icon: History },
     { id: 'feedback' as NavTab, label: 'User Feedback & Reviews', icon: Star },
     { id: 'settings' as NavTab, label: t.sidebar.settings, icon: Settings },
-    { id: 'admin' as NavTab, label: 'Admin Command Center', icon: Shield },
   ];
+
+  const NAV_ITEMS = isAdmin
+    ? [...baseItems, { id: 'admin' as NavTab, label: 'Admin Command Center', icon: Shield }]
+    : baseItems;
 
   const handleNavClick = (tab: NavTab) => {
     setActiveTab(tab);
@@ -86,14 +91,16 @@ export default function Sidebar({
         <div className="space-y-6">
           {/* Logo Section */}
           <div className="flex items-center justify-between">
-            <div 
-              onClick={() => handleNavClick('dashboard')} 
+            <div
+              onClick={() => handleNavClick('dashboard')}
               className="flex items-center gap-3 cursor-pointer group px-2 py-1"
             >
               {/* Brand Shield & Sprout Crest Icon */}
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#1B365D] via-[#5345ED] to-emerald-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200 relative overflow-hidden">
                 <Shield className="w-6 h-6 fill-white/20 stroke-[2.5]" />
-                <span className="absolute text-[8px] font-black text-emerald-300 bottom-0.5">RURAL</span>
+                <span className="absolute text-[8px] font-black text-emerald-300 bottom-0.5">
+                  RURAL
+                </span>
               </div>
               <div>
                 <h1 className="font-bold text-xl text-slate-900 tracking-tight flex items-center gap-1.5">

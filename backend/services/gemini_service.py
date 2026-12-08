@@ -1,20 +1,19 @@
-import os
+import asyncio
 import json
+import os
 import re
+import httpx
 from dotenv import load_dotenv
 from models import AnalysisResponse
 
 load_dotenv()
 
-# Attempt importing google.genai or google.generativeai
 try:
     from google import genai
     from google.genai import types
     HAS_GENAI = True
 except ImportError:
     HAS_GENAI = False
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 
 SYSTEM_PROMPT = """
 You are SafeBank AI, an expert AI Financial Security Analyst specializing in Indian digital banking fraud detection.
@@ -42,6 +41,12 @@ You MUST return a valid JSON object strictly matching this schema:
 Do NOT include markdown backticks around JSON output. Return pure JSON.
 """
 
+GEMINI_HTTP_ENDPOINT = (
+    "https://generativelanguage.googleapis.com/v1beta/models/"
+    "gemini-2.5-flash:generateContent"
+)
+
+
 def fallback_rule_based_analyzer(text: str, content_type: str) -> AnalysisResponse:
     """Fallback threat analysis engine with dynamic NLP scoring if Gemini API key is missing."""
     lower = text.lower().strip()
@@ -58,16 +63,25 @@ def fallback_rule_based_analyzer(text: str, content_type: str) -> AnalysisRespon
             confidence=99.0,
             reasons=["No text input provided."],
             safetyAdvice=["Enter text to perform analysis."],
-            summary="Empty input."
+            summary="Empty input.",
         )
 
     # 1. Check Links
-    url_match = re.search(r'(https?://[^\s]+|www\.[^\s]+|[a-z0-9-]+\.(com|in|org|net|xyz|top|info|site|app|apk)[^\s]*)', lower)
+    url_match = re.search(
+        r"(https?://[^\s]+|www\.[^\s]+|[a-z0-9-]+\.(com|in|org|net|xyz|top|info|site|app|apk)[^\s]*)",
+        lower,
+    )
     if url_match:
         domain = url_match.group(0)
-        if re.search(r'sbi\.co\.in|hdfcbank\.com|icicibank\.com|axisbank\.com|gov\.in|nic\.in|cybercrime\.gov\.in', domain):
+        if re.search(
+            r"sbi\.co\.in|hdfcbank\.com|icicibank\.com|axisbank\.com|gov\.in|nic\.in|cybercrime\.gov\.in",
+            domain,
+        ):
             score += 5
-        elif re.search(r'bit\.ly|tinyurl|kyc|block|update|rewards|claim|free|pay-bill|refund|login', domain):
+        elif re.search(
+            r"bit\.ly|tinyurl|kyc|block|update|rewards|claim|free|pay-bill|refund|login",
+            domain,
+        ):
             score += 45
             reasons.append(f"Contains high-risk unverified domain link ({domain[:30]})")
             category = "Phishing Link Scam"
@@ -77,29 +91,48 @@ def fallback_rule_based_analyzer(text: str, content_type: str) -> AnalysisRespon
             category = "Unverified Web Link"
 
     # 2. Check Credential Requests
-    if re.search(r'otp|one time password|pin|cvv|password|debit card|credit card|expiry date', lower):
+    if re.search(
+        r"otp|one time password|pin|cvv|password|debit card|credit card|expiry date",
+        lower,
+    ):
         score += 40
-        reasons.append("Directly requests 6-digit OTP, UPI PIN, CVV, or card credentials")
+        reasons.append(
+            "Directly requests 6-digit OTP, UPI PIN, CVV, or card credentials"
+        )
         actions.append("NEVER share OTP, PIN, or CVV with anyone over SMS or calls")
-        if "Scam" not in category: category = "OTP / Credential Harvesting"
+        if "Scam" not in category:
+            category = "OTP / Credential Harvesting"
 
     # 3. Check Panic Triggers
-    if re.search(r'blocked|suspend|deactivate|disconnected|9:30 pm|today|within 2 hours|immediately|urgent|arrest|police|court|cbi|lien', lower):
+    if re.search(
+        r"blocked|suspend|deactivate|disconnected|9:30 pm|today|within 2 hours|immediately|urgent|arrest|police|court|cbi|lien",
+        lower,
+    ):
         score += 25
-        reasons.append("Uses artificial panic and time-pressure tactics ('blocked', 'disconnected', 'immediately')")
-        if category == "General Communication": category = "Urgent Coercion Fraud"
+        reasons.append(
+            "Uses artificial panic and time-pressure tactics ('blocked', 'disconnected', 'immediately')"
+        )
+        if category == "General Communication":
+            category = "Urgent Coercion Fraud"
 
     # 4. Check Lottery / Cash Claims
-    if re.search(r'won|winner|lakh|crore|25 lakh|cash prize|kbc|lottery|reward points|refund|cashback|job|salary|telegram', lower):
+    if re.search(
+        r"won|winner|lakh|crore|25 lakh|cash prize|kbc|lottery|reward points|refund|cashback|job|salary|telegram",
+        lower,
+    ):
         score += 35
-        reasons.append("Promises unearned lottery cash prizes, reward point expiry, or fake job earnings")
+        reasons.append(
+            "Promises unearned lottery cash prizes, reward point expiry, or fake job earnings"
+        )
         actions.append("Do not pay any 'processing fee' or 'TDS tax' to claim prizes")
         category = "Lottery / Cash Reward Fraud"
 
     # 5. Check APK / Remote Apps
-    if re.search(r'\.apk|anydesk|teamviewer|quicksupport|rustdesk', lower):
+    if re.search(r"\.apk|anydesk|teamviewer|quicksupport|rustdesk", lower):
         score += 45
-        reasons.append("Requests installation of dangerous `.apk` files or remote access screen sharing apps")
+        reasons.append(
+            "Requests installation of dangerous `.apk` files or remote access screen sharing apps"
+        )
         actions.append("Do not download `.apk` files or install AnyDesk/TeamViewer")
         category = "Malware / Remote Access Fraud"
 
@@ -107,7 +140,8 @@ def fallback_rule_based_analyzer(text: str, content_type: str) -> AnalysisRespon
 
     if score >= 75:
         level = "High Risk"
-        if not actions: actions.append("Do not click any links or respond to this message")
+        if not actions:
+            actions.append("Do not click any links or respond to this message")
         actions.append("Report immediately to 1930 Cyber Crime Helpline")
         actions.append("Block the sender number on your mobile phone")
     elif score >= 45:
@@ -130,42 +164,55 @@ def fallback_rule_based_analyzer(text: str, content_type: str) -> AnalysisRespon
         confidence=98.5,
         reasons=reasons,
         safetyAdvice=actions,
-        summary=summary
+        summary=summary,
     )
 
+
+async def _call_gemini_http(prompt: str, api_key: str) -> str:
+    payload = {
+        "contents": [{"parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt}"}]}]
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        res = await client.post(GEMINI_HTTP_ENDPOINT, json=payload, headers=headers)
+        res.raise_for_status()
+        res_json = res.json()
+        return res_json["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def _call_gemini_sdk_sync(prompt: str, api_key: str) -> str:
+    client = genai.Client(api_key=api_key)
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            temperature=0.2,
+            response_mime_type="application/json",
+        ),
+    )
+    return response.text or "{}"
+
+
 async def analyze_with_gemini(text: str, content_type: str) -> AnalysisResponse:
-    if not GEMINI_API_KEY:
-        print("[SafeBank AI Backend] GEMINI_API_KEY not found in environment. Using fallback rule engine.")
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
         return fallback_rule_based_analyzer(text, content_type)
 
-    prompt = f"Analyze this {content_type} content:\n\n\"{text}\""
+    prompt = f'Analyze this {content_type} content:\n\n"{text}"'
 
     try:
         if HAS_GENAI:
-            client = genai.Client(api_key=GEMINI_API_KEY)
-            response = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    temperature=0.2,
-                    response_mime_type="application/json"
-                )
-            )
-            raw_text = response.text
+            raw_text = await asyncio.to_thread(_call_gemini_sdk_sync, prompt, api_key)
         else:
-            # Fallback HTTP request to Gemini API endpoint
-            import requests
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
-            payload = {
-                "contents": [{"parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt}"}]}]
-            }
-            res = requests.post(url, json=payload, timeout=10)
-            res_json = res.json()
-            raw_text = res_json['candidates'][0]['content']['parts'][0]['text']
+            raw_text = await _call_gemini_http(prompt, api_key)
 
-        # Parse JSON output
-        clean_json_str = re.sub(r'^```json\s*|\s*```$', '', raw_text.strip(), flags=re.MULTILINE)
+        clean_json_str = re.sub(
+            r"^```json\s*|\s*```$", "", raw_text.strip(), flags=re.MULTILINE
+        )
         data = json.loads(clean_json_str)
 
         return AnalysisResponse(
@@ -173,11 +220,13 @@ async def analyze_with_gemini(text: str, content_type: str) -> AnalysisResponse:
             riskLevel=str(data.get("riskLevel", "High Risk")),
             scamCategory=str(data.get("scamCategory", "Digital Scam")),
             confidence=float(data.get("confidence", 99.0)),
-            reasons=list(data.get("reasons", ["Suspicious link or credentials request"])),
-            safetyAdvice=list(data.get("safetyAdvice", ["Do not share OTP or click links"])),
-            summary=str(data.get("summary", "Analysis completed."))
+            reasons=list(
+                data.get("reasons", ["Suspicious link or credentials request"])
+            ),
+            safetyAdvice=list(
+                data.get("safetyAdvice", ["Do not share OTP or click links"])
+            ),
+            summary=str(data.get("summary", "Analysis completed.")),
         )
-
-    except Exception as e:
-        print(f"[SafeBank AI Backend Error] Gemini API call error: {e}. Falling back to rule engine.")
+    except Exception:
         return fallback_rule_based_analyzer(text, content_type)

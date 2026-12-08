@@ -9,7 +9,7 @@ interface EmptyStateProps {
   description: string;
   actionText?: string;
   onAction?: () => void;
-  icon?: any;
+  icon?: React.ComponentType<{ className?: string }>;
 }
 
 export default function EmptyState({

@@ -94,11 +94,15 @@ export default function SMSCheckerTab() {
 
     try {
       const result = await analyzeSMS(smsText);
+      const enriched = result as typeof result & {
+        scamCategory?: string;
+        confidence?: number;
+      };
       setAnalysis({
         riskScore: result.riskScore,
         riskLevel: result.riskLevel,
-        scamCategory: (result as any).scamCategory || 'SMS Phishing Analysis',
-        confidence: (result as any).confidence || 99.4,
+        scamCategory: enriched.scamCategory || 'SMS Phishing Analysis',
+        confidence: enriched.confidence || 99.4,
         reasons: result.reasons,
         recommendedActions: result.recommendedActions,
         safeSuggestions: result.recommendedActions,
@@ -109,7 +113,7 @@ export default function SMSCheckerTab() {
         {
           id: `rec-${Date.now()}`,
           text: smsText.slice(0, 50) + '...',
-          category: (result as any).scamCategory || 'SMS Phishing Analysis',
+          category: enriched.scamCategory || 'SMS Phishing Analysis',
           score: result.riskScore,
           time: 'Just now'
         },
@@ -251,7 +255,7 @@ export default function SMSCheckerTab() {
                   Artificial Urgency
                 </span>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Messages claiming *"Account blocked today"* or *"Electricity cut in 1 hour"* are designed to create panic.
+                  Messages claiming <em>&ldquo;Account blocked today&rdquo;</em> or <em>&ldquo;Electricity cut in 1 hour&rdquo;</em> are designed to create panic.
                 </p>
               </div>
 

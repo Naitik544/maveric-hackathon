@@ -51,7 +51,7 @@ export default function WhatsAppCheckerCard({ onAnalyze, selectedLanguage = 'en'
         `Risk Score: ${result.riskScore}%`
       );
       if (onAnalyze) onAnalyze(result);
-    } catch (err: any) {
+    } catch {
       setIsAnalyzing(false);
       setErrorMessage('Failed to analyze WhatsApp message. Please try again.');
       showToast('error', 'Analysis Error', 'Unable to complete WhatsApp scan.');

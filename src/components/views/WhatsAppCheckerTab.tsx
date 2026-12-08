@@ -33,13 +33,13 @@ export default function WhatsAppCheckerTab() {
 
           <div className="space-y-3 text-xs text-slate-700 font-medium">
             <div className="bg-emerald-50/50 rounded-2xl p-4 border border-emerald-100 space-y-1">
-              <span className="font-bold text-emerald-900 block">1. KBC / Cash Prize Lottery Audio & Images</span>
-              <p className="text-emerald-800">Scammers send fake audio recordings of KBC hosts alleging you won ₹25 Lakhs, requesting "processing fee" via UPI.</p>
+              <span className="font-bold text-emerald-900 block">1. KBC / Cash Prize Lottery Audio &amp; Images</span>
+              <p className="text-emerald-800">Scammers send fake audio recordings of KBC hosts alleging you won ₹25 Lakhs, requesting &ldquo;processing fee&rdquo; via UPI.</p>
             </div>
 
             <div className="bg-emerald-50/50 rounded-2xl p-4 border border-emerald-100 space-y-1">
               <span className="font-bold text-emerald-900 block">2. OLX / Army Officer QR Code Scam</span>
-              <p className="text-emerald-800">Posing as buyers, scammers send a QR code claiming "Scan to RECEIVE money". Golden rule: Entering UPI PIN ALWAYS DEDUCTS money!</p>
+              <p className="text-emerald-800">Posing as buyers, scammers send a QR code claiming &ldquo;Scan to RECEIVE money&rdquo;. Golden rule: Entering UPI PIN ALWAYS DEDUCTS money!</p>
             </div>
 
             <div className="bg-emerald-50/50 rounded-2xl p-4 border border-emerald-100 space-y-1">

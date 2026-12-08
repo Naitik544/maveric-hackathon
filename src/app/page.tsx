@@ -1,19 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar, { NavTab } from '@/components/layout/Sidebar';
 import TopNav from '@/components/layout/TopNav';
-import DashboardAnalytics from '@/components/dashboard/DashboardAnalytics';
 import SMSCheckerCard from '@/components/dashboard/SMSCheckerCard';
 import WhatsAppCheckerCard from '@/components/dashboard/WhatsAppCheckerCard';
 import CallAnalyzerCard from '@/components/dashboard/CallAnalyzerCard';
 import OverallResultCard from '@/components/dashboard/OverallResultCard';
 import UPIVerifierCard from '@/components/dashboard/UPIVerifierCard';
 import GlassHeroStudio from '@/components/dashboard/GlassHeroStudio';
-import CyberSafetyQuiz from '@/components/dashboard/CyberSafetyQuiz';
-import StaySafeTips from '@/components/dashboard/StaySafeTips';
-import RecentHistory from '@/components/dashboard/RecentHistory';
 
 import SMSCheckerTab from '@/components/views/SMSCheckerTab';
 import WhatsAppCheckerTab from '@/components/views/WhatsAppCheckerTab';
@@ -27,16 +23,47 @@ import FeedbackTab from '@/components/views/FeedbackTab';
 import PreloaderScreen from '@/components/ui/PreloaderScreen';
 import OnboardingTutorialModal from '@/components/dashboard/OnboardingTutorialModal';
 import { ScamAnalysis } from '@/data/mockData';
-import { ShieldCheck, Zap, Lock, Sparkles, Activity, Flag } from 'lucide-react';
+import { ShieldCheck, Activity, Flag, Lock } from 'lucide-react';
 import { getTranslation } from '@/lib/translations';
+import { useSafeUser } from '@/components/providers/SafeClerkProvider';
+
+export const dynamic = 'force-dynamic';
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
+  const [userRole, setUserRole] = useState<'user' | 'admin'>('user');
+  const { isSignedIn } = useSafeUser();
 
   const t = getTranslation(selectedLanguage);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isSignedIn) {
+      return;
+    }
+
+    fetch('/api/auth/sync', { method: 'POST' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.user?.role === 'admin') {
+          setUserRole('admin');
+        } else if (!cancelled) {
+          setUserRole('user');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setUserRole('user');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSignedIn]);
+
+  const effectiveRole: 'user' | 'admin' = isSignedIn ? userRole : 'user';
 
   // Active scam score state for Overall Result Card
   const [overallResult, setOverallResult] = useState<ScamAnalysis>({
@@ -44,7 +71,8 @@ export default function Home() {
     riskLevel: 'High Risk',
     reasons: ['Suspicious URL & OTP request', 'Pretending to be bank official'],
     recommendedActions: ['Do not click link', 'Do not share OTP'],
-    summary: 'The message/call you provided shows strong signs of fraud. Do not share any OTP, PIN or personal information.'
+    summary:
+      'The message/call you provided shows strong signs of fraud. Do not share any OTP, PIN or personal information.',
   });
 
   const handleSubAnalysis = (newAnalysis: ScamAnalysis) => {
@@ -70,6 +98,7 @@ export default function Home() {
         setSelectedLanguage={setSelectedLanguage}
         isMobileOpen={isMobileOpen}
         setIsMobileOpen={setIsMobileOpen}
+        isAdmin={effectiveRole === 'admin'}
       />
 
       {/* Main Content Area */}
@@ -95,9 +124,7 @@ export default function Home() {
               {activeTab === 'dashboard' && (
                 <div className="space-y-8 max-w-[1600px] mx-auto">
                   {/* 1. ULTRA-PREMIUM GLASS HERO STUDIO BANNER */}
-                  <GlassHeroStudio
-                    selectedLanguage={selectedLanguage}
-                  />
+                  <GlassHeroStudio selectedLanguage={selectedLanguage} />
 
                   {/* 2. Sequential AI Scam Checkers Grid (3 Clean Columns) */}
                   <div id="ai-studio-section" className="space-y-4 pt-4">
@@ -235,7 +262,22 @@ export default function Home() {
                 />
               )}
               {activeTab === 'feedback' && <FeedbackTab />}
-              {activeTab === 'admin' && <AdminPanelTab />}
+              {activeTab === 'admin' &&
+                (effectiveRole === 'admin' ? (
+                  <AdminPanelTab />
+                ) : (
+                  <div className="max-w-lg mx-auto bg-white rounded-3xl border border-red-200 p-8 text-center space-y-3 shadow-sm">
+                    <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+                      <Lock className="w-6 h-6" />
+                    </div>
+                    <h2 className="text-lg font-black text-slate-900">
+                      Admin Authorization Required
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      You must be signed in with an administrator role to access the Admin Command Center.
+                    </p>
+                  </div>
+                ))}
             </motion.div>
           </AnimatePresence>
         </main>

@@ -187,7 +187,7 @@ export default function MaverickHeroStudio({
                 </div>
 
                 <p className="text-xs text-slate-300 font-mono leading-relaxed bg-slate-900/80 p-3 rounded-xl border border-slate-800/80">
-                  "{activeMsg.text}"
+                  &ldquo;{activeMsg.text}&rdquo;
                 </p>
 
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400 pt-1 border-t border-slate-900">
