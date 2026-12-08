@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 
@@ -79,13 +79,53 @@ export interface UserFeedbackRecord {
   createdAt: Date;
 }
 
+export interface LocalCredentialRecord {
+  userId: string;
+  email: string;
+  passwordHash: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PasswordResetTokenRecord {
+  tokenHash: string;
+  userId: string;
+  email: string;
+  expiresAt: Date;
+  usedAt: Date | null;
+  createdAt: Date;
+}
+
 interface OfflineStoreState {
   users: Map<string, AppUserRecord>;
   sessions: Map<string, AppSessionRecord>;
+  localCredentials: Map<string, LocalCredentialRecord>;
+  passwordResetTokens: Map<string, PasswordResetTokenRecord>;
   analyses: AnalysisHistoryRecord[];
   reports: ScamReportRecord[];
   blacklist: ScamBlacklistRecord[];
   feedbacks: UserFeedbackRecord[];
+}
+
+export function hashLocalPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyLocalPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  try {
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    const derivedBuf = scryptSync(password, salt, 64);
+    if (expectedBuf.length !== derivedBuf.length) return false;
+    return timingSafeEqual(expectedBuf, derivedBuf);
+  } catch {
+    return false;
+  }
 }
 
 function createSeededOfflineState(): OfflineStoreState {
@@ -104,7 +144,62 @@ function createSeededOfflineState(): OfflineStoreState {
     updatedAt: now,
   };
 
-  const users = new Map<string, AppUserRecord>([[demoUser.id, demoUser]]);
+  const guardianDemoUser: AppUserRecord = {
+    id: '00000000-0000-4000-8000-000000000002',
+    clerkId: 'local-guardian-demo',
+    email: 'guardian@safebank.local',
+    name: 'Guardian Demo User',
+    phone: null,
+    city: 'Ahmedabad, Gujarat',
+    role: 'user',
+    lastLoginAt: now,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const adminDemoUser: AppUserRecord = {
+    id: '00000000-0000-4000-8000-000000000003',
+    clerkId: 'local-admin-demo',
+    email: 'admin@safebank.local',
+    name: 'SafeBank Security Admin',
+    phone: null,
+    city: 'Gandhinagar, Gujarat',
+    role: 'admin',
+    lastLoginAt: now,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const users = new Map<string, AppUserRecord>([
+    [demoUser.id, demoUser],
+    [guardianDemoUser.id, guardianDemoUser],
+    [adminDemoUser.id, adminDemoUser],
+  ]);
+
+  const localCredentials = new Map<string, LocalCredentialRecord>([
+    [
+      guardianDemoUser.email,
+      {
+        userId: guardianDemoUser.id,
+        email: guardianDemoUser.email,
+        passwordHash: hashLocalPassword('SafeBank@2026'),
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+    [
+      adminDemoUser.email,
+      {
+        userId: adminDemoUser.id,
+        email: adminDemoUser.email,
+        passwordHash: hashLocalPassword('Admin@2026'),
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  ]);
 
   const blacklist: ScamBlacklistRecord[] = [
     {
@@ -211,6 +306,8 @@ function createSeededOfflineState(): OfflineStoreState {
   return {
     users,
     sessions: new Map(),
+    localCredentials,
+    passwordResetTokens: new Map(),
     analyses: [],
     reports,
     blacklist,
@@ -226,7 +323,7 @@ function createOfflineDbClient(state: OfflineStoreState) {
         for (const u of state.users.values()) {
           if (where.id && u.id === where.id) return u;
           if (where.clerkId && u.clerkId === where.clerkId) return u;
-          if (where.email && u.email === where.email) return u;
+          if (where.email && u.email.toLowerCase() === where.email.toLowerCase()) return u;
         }
         return null;
       },
@@ -241,7 +338,10 @@ function createOfflineDbClient(state: OfflineStoreState) {
       }) => {
         let existing: AppUserRecord | null = null;
         for (const u of state.users.values()) {
-          if ((where.clerkId && u.clerkId === where.clerkId) || (where.email && u.email === where.email)) {
+          if (
+            (where.clerkId && u.clerkId === where.clerkId) ||
+            (where.email && u.email.toLowerCase() === where.email.toLowerCase())
+          ) {
             existing = u;
             break;
           }
@@ -290,6 +390,21 @@ function createOfflineDbClient(state: OfflineStoreState) {
       },
     },
     userSession: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { id?: string; sessionToken?: string };
+      }) => {
+        if (where.sessionToken) {
+          return state.sessions.get(where.sessionToken) ?? null;
+        }
+        if (where.id) {
+          for (const s of state.sessions.values()) {
+            if (s.id === where.id) return s;
+          }
+        }
+        return null;
+      },
       upsert: async ({
         where,
         create,
@@ -324,6 +439,48 @@ function createOfflineDbClient(state: OfflineStoreState) {
         };
         state.sessions.set(where.sessionToken, created);
         return created;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id?: string; sessionToken?: string };
+        data: Partial<AppSessionRecord>;
+      }) => {
+        if (where.sessionToken) {
+          const existing = state.sessions.get(where.sessionToken);
+          if (!existing) throw new Error('Session not found');
+          const updated = { ...existing, ...data };
+          state.sessions.set(where.sessionToken, updated);
+          return updated;
+        }
+        if (where.id) {
+          for (const [token, s] of state.sessions.entries()) {
+            if (s.id === where.id) {
+              const updated = { ...s, ...data };
+              state.sessions.set(token, updated);
+              return updated;
+            }
+          }
+        }
+        throw new Error('Session not found');
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { userId?: string; sessionToken?: string; revokedAt?: null };
+        data: Partial<AppSessionRecord>;
+      }) => {
+        let count = 0;
+        for (const [token, s] of state.sessions.entries()) {
+          if (where.sessionToken && s.sessionToken !== where.sessionToken) continue;
+          if (where.userId && s.userId !== where.userId) continue;
+          if (where.revokedAt === null && s.revokedAt !== null) continue;
+          state.sessions.set(token, { ...s, ...data });
+          count += 1;
+        }
+        return { count };
       },
     },
     analysisHistory: {
@@ -608,6 +765,81 @@ export function getDb(): SafeBankDbClient {
 export function resetOfflineStoreForTests(): void {
   globalThis.__safebankOfflineState = createSeededOfflineState();
   globalThis.__safebankOfflineDb = createOfflineDbClient(globalThis.__safebankOfflineState);
+}
+
+function getOfflineAuthState(): OfflineStoreState {
+  if (!globalThis.__safebankOfflineState) {
+    globalThis.__safebankOfflineState = createSeededOfflineState();
+  }
+  return globalThis.__safebankOfflineState;
+}
+
+export function getLocalCredentialByEmail(email: string): LocalCredentialRecord | null {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+  return getOfflineAuthState().localCredentials.get(normalized) ?? null;
+}
+
+export function upsertLocalCredential(
+  userId: string,
+  email: string,
+  password: string
+): LocalCredentialRecord {
+  const normalized = email.trim().toLowerCase();
+  const state = getOfflineAuthState();
+  const existing = state.localCredentials.get(normalized);
+  const now = new Date();
+  const record: LocalCredentialRecord = {
+    userId,
+    email: normalized,
+    passwordHash: hashLocalPassword(password),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  state.localCredentials.set(normalized, record);
+  return record;
+}
+
+export function createLocalPasswordResetToken(
+  userId: string,
+  email: string,
+  ttlMs = 15 * 60 * 1000
+): { rawToken: string; expiresAt: Date } {
+  const rawToken = randomBytes(24).toString('hex');
+  const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlMs);
+  const state = getOfflineAuthState();
+  state.passwordResetTokens.set(tokenHash, {
+    tokenHash,
+    userId,
+    email: email.trim().toLowerCase(),
+    expiresAt,
+    usedAt: null,
+    createdAt: now,
+  });
+  return { rawToken, expiresAt };
+}
+
+export function consumeLocalPasswordResetToken(
+  rawToken: string
+): PasswordResetTokenRecord | null {
+  const trimmed = rawToken.trim();
+  if (!trimmed) return null;
+  const tokenHash = createHash('sha256').update(trimmed).digest('hex');
+  const state = getOfflineAuthState();
+  const record = state.passwordResetTokens.get(tokenHash);
+  if (!record) return null;
+  const now = new Date();
+  if (record.usedAt !== null || record.expiresAt.getTime() <= now.getTime()) {
+    return null;
+  }
+  const consumed: PasswordResetTokenRecord = {
+    ...record,
+    usedAt: now,
+  };
+  state.passwordResetTokens.set(tokenHash, consumed);
+  return consumed;
 }
 
 export const db: SafeBankDbClient = new Proxy({} as SafeBankDbClient, {

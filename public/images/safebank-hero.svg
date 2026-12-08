@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none" role="img" aria-labelledby="heroTitle">
+  <title id="heroTitle">SafeBank AI Multi-Channel Financial Fraud Shield</title>
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="420" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF2FF"/>
+      <stop offset="55%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="150" y1="55" x2="270" y2="235" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B365D"/>
+      <stop offset="55%" stop-color="#5345ED"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="420" height="300" rx="28" fill="url(#heroBg)"/>
+
+  <!-- Radar rings -->
+  <circle cx="210" cy="148" r="112" stroke="#C7D2FE" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <circle cx="210" cy="148" r="82" stroke="#A5B4FC" stroke-width="1.5" stroke-opacity="0.7"/>
+
+  <!-- Connection lines to 4 service nodes -->
+  <path d="M96 76 L168 122" stroke="#5345ED" stroke-width="2" stroke-dasharray="4 4" stroke-opacity="0.5"/>
+  <path d="M324 76 L252 122" stroke="#10B981" stroke-width="2" stroke-dasharray="4 4" stroke-opacity="0.6"/>
+  <path d="M96 222 L168 176" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4 4" stroke-opacity="0.6"/>
+  <path d="M324 222 L252 176" stroke="#EF4444" stroke-width="2" stroke-dasharray="4 4" stroke-opacity="0.5"/>
+
+  <!-- Central Shield -->
+  <path d="M210 58 L272 84 V142 C272 186 245 219 210 236 C175 219 148 186 148 142 V84 L210 58 Z" fill="url(#shieldGrad)"/>
+  <path d="M210 74 L256 94 V140 C256 175 235 202 210 216 C185 202 164 175 164 140 V94 L210 74 Z" fill="#FFFFFF" fill-opacity="0.12"/>
+  <path d="M188 146 L203 161 L235 127" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Top Left Node: SMS -->
+  <rect x="34" y="42" width="84" height="52" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="46" y="54" width="24" height="24" rx="8" fill="#EEF2FF"/>
+  <path d="M52 62 H64 M52 68 H60" stroke="#5345ED" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="76" y="57" width="30" height="6" rx="3" fill="#334155"/>
+  <rect x="76" y="68" width="22" height="5" rx="2.5" fill="#94A3B8"/>
+
+  <!-- Top Right Node: WhatsApp -->
+  <rect x="302" y="42" width="84" height="52" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="326" cy="68" r="12" fill="#ECFDF5"/>
+  <path d="M321 68 L325 72 L332 64" stroke="#10B981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="344" y="57" width="30" height="6" rx="3" fill="#334155"/>
+  <rect x="344" y="68" width="24" height="5" rx="2.5" fill="#94A3B8"/>
+
+  <!-- Bottom Left Node: Voice -->
+  <rect x="34" y="202" width="84" height="52" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="46" y="214" width="24" height="24" rx="8" fill="#FEF3C7"/>
+  <path d="M53 230 V222 M58 232 V220 M63 229 V223" stroke="#D97706" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="76" y="217" width="30" height="6" rx="3" fill="#334155"/>
+  <rect x="76" y="228" width="22" height="5" rx="2.5" fill="#94A3B8"/>
+
+  <!-- Bottom Right Node: Threat Intel -->
+  <rect x="302" y="202" width="84" height="52" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="314" y="214" width="24" height="24" rx="8" fill="#FEE2E2"/>
+  <circle cx="326" cy="226" r="6" stroke="#DC2626" stroke-width="2.2"/>
+  <path d="M322 230 L330 222" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="344" y="217" width="30" height="6" rx="3" fill="#334155"/>
+  <rect x="344" y="228" width="24" height="5" rx="2.5" fill="#94A3B8"/>
+
+  <!-- Bottom pill -->
+  <rect x="136" y="256" width="148" height="26" rx="13" fill="#1E293B"/>
+  <circle cx="152" cy="269" r="4" fill="#10B981"/>
+  <rect x="164" y="266" width="104" height="6" rx="3" fill="#E2E8F0"/>
+</svg>

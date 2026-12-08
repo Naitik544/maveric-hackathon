@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none" role="img" aria-labelledby="waTitle">
+  <title id="waTitle">WhatsApp Scam Guard</title>
+  <rect width="180" height="120" rx="18" fill="#ECFDF5"/>
+  <path d="M36 30 C36 23.373 41.373 18 48 18 H124 C130.627 18 136 23.373 136 30 V74 C136 80.627 130.627 86 124 86 H68 L44 102 V86 H48 C41.373 86 36 80.627 36 74 V30 Z" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="2"/>
+  <rect x="52" y="34" width="68" height="12" rx="6" fill="#FEF3C7"/>
+  <rect x="52" y="54" width="50" height="8" rx="4" fill="#CBD5E1"/>
+  <rect x="52" y="67" width="38" height="7" rx="3.5" fill="#E2E8F0"/>
+  <circle cx="132" cy="82" r="20" fill="#10B981"/>
+  <path d="M124 82 L130 88 L141 76" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

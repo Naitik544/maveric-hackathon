@@ -10,6 +10,7 @@ import CallAnalyzerCard from '@/components/dashboard/CallAnalyzerCard';
 import OverallResultCard from '@/components/dashboard/OverallResultCard';
 import UPIVerifierCard from '@/components/dashboard/UPIVerifierCard';
 import GlassHeroStudio from '@/components/dashboard/GlassHeroStudio';
+import PlatformServicesShowcase from '@/components/dashboard/PlatformServicesShowcase';
 
 import SMSCheckerTab from '@/components/views/SMSCheckerTab';
 import WhatsAppCheckerTab from '@/components/views/WhatsAppCheckerTab';
@@ -35,7 +36,7 @@ export default function Home() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
   const [userRole, setUserRole] = useState<'user' | 'admin'>('user');
-  const { isSignedIn } = useSafeUser();
+  const { isSignedIn, user } = useSafeUser();
 
   const t = getTranslation(selectedLanguage);
 
@@ -63,7 +64,11 @@ export default function Home() {
     };
   }, [isSignedIn]);
 
-  const effectiveRole: 'user' | 'admin' = isSignedIn ? userRole : 'user';
+  const effectiveRole: 'user' | 'admin' = isSignedIn
+    ? user?.publicMetadata?.role === 'admin' || userRole === 'admin'
+      ? 'admin'
+      : 'user'
+    : 'user';
 
   // Active scam score state for Overall Result Card
   const [overallResult, setOverallResult] = useState<ScamAnalysis>({
@@ -126,7 +131,18 @@ export default function Home() {
                   {/* 1. ULTRA-PREMIUM GLASS HERO STUDIO BANNER */}
                   <GlassHeroStudio selectedLanguage={selectedLanguage} />
 
-                  {/* 2. Sequential AI Scam Checkers Grid (3 Clean Columns) */}
+                  {/* 2. Platform Overview & 4 Core Services Visual Showcase */}
+                  <PlatformServicesShowcase
+                    onSelectTab={setActiveTab}
+                    isAdmin={effectiveRole === 'admin'}
+                    onLaunchStudio={() =>
+                      document
+                        .getElementById('ai-studio-section')
+                        ?.scrollIntoView({ behavior: 'smooth' })
+                    }
+                  />
+
+                  {/* 3. Sequential AI Scam Checkers Grid (3 Clean Columns) */}
                   <div id="ai-studio-section" className="space-y-4 pt-4">
                     <div className="flex items-center justify-between">
                       <div>
@@ -249,6 +265,15 @@ export default function Home() {
                 </div>
               )}
 
+              {activeTab === 'services' && (
+                <div className="max-w-[1600px] mx-auto space-y-6">
+                  <PlatformServicesShowcase
+                    onSelectTab={setActiveTab}
+                    isAdmin={effectiveRole === 'admin'}
+                    onLaunchStudio={() => setActiveTab('dashboard')}
+                  />
+                </div>
+              )}
               {activeTab === 'sms-checker' && <SMSCheckerTab />}
               {activeTab === 'whatsapp-checker' && <WhatsAppCheckerTab />}
               {activeTab === 'call-analyzer' && <CallAnalyzerTab />}

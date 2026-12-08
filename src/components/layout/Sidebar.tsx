@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import {
   LayoutDashboard,
+  Layers,
   MessageSquare,
   MessageCircle,
   Phone,
@@ -20,6 +22,7 @@ import { getTranslation } from '@/lib/translations';
 
 export type NavTab =
   | 'dashboard'
+  | 'services'
   | 'sms-checker'
   | 'whatsapp-checker'
   | 'call-analyzer'
@@ -53,6 +56,7 @@ export default function Sidebar({
 
   const baseItems = [
     { id: 'dashboard' as NavTab, label: t.sidebar.dashboard, icon: LayoutDashboard },
+    { id: 'services' as NavTab, label: 'Platform Services', icon: Layers },
     { id: 'sms-checker' as NavTab, label: t.sidebar.smsChecker, icon: MessageSquare },
     { id: 'whatsapp-checker' as NavTab, label: t.sidebar.whatsappChecker, icon: MessageCircle },
     { id: 'call-analyzer' as NavTab, label: t.sidebar.callAnalyzer, icon: Phone },
@@ -172,8 +176,15 @@ export default function Sidebar({
           {/* Senior Awareness Illustration Card */}
           <div className="bg-gradient-to-br from-indigo-50/70 via-purple-50/40 to-slate-50 border border-indigo-100/60 rounded-2xl p-4 text-center relative overflow-hidden group hover:border-indigo-200 transition-colors">
             <div className="relative z-10 space-y-2">
-              <div className="w-full h-20 bg-white/80 backdrop-blur-xs rounded-xl flex items-center justify-center p-2 border border-indigo-50/50">
-                <ShieldCheck className="w-10 h-10 text-[#5345ED]" />
+              <div className="w-full h-20 bg-white/80 backdrop-blur-xs rounded-xl flex items-center justify-center p-1.5 border border-indigo-50/50 overflow-hidden">
+                <Image
+                  src="/images/safebank-hero.svg"
+                  alt="SafeBank AI Protection"
+                  width={160}
+                  height={90}
+                  unoptimized
+                  className="h-full w-auto object-contain"
+                />
               </div>
 
               <div className="space-y-0.5">

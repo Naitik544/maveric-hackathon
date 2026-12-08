@@ -12,6 +12,7 @@ const isPublicRoute = createRouteMatcher([
   '/api/health',
   '/api/analyze',
   '/api/feedback',
+  '/api/auth/local(.*)',
 ]);
 
 const isProtectedApiRoute = createRouteMatcher([

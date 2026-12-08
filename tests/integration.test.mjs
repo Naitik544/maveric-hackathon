@@ -172,8 +172,24 @@ test('Next.js HTTP API, Clerk-sync, RBAC, NLP analysis, and security headers int
 
     const signInRes = await fetch(`${baseUrl}/sign-in`);
     assert.equal(signInRes.status, 200);
+    const signInHtml = await signInRes.text();
+    assert.ok(signInHtml.includes('guardian@safebank.local'));
+
     const signUpRes = await fetch(`${baseUrl}/sign-up`);
     assert.equal(signUpRes.status, 200);
+    const signUpHtml = await signUpRes.text();
+    assert.ok(signUpHtml.includes('Create SafeBank AI Account'));
+
+    const homeHtml = await homeRes.text();
+    for (const imgPath of [
+      '/images/safebank-hero.svg',
+      '/images/service-sms.svg',
+      '/images/service-whatsapp.svg',
+      '/images/service-voice.svg',
+      '/images/service-admin.svg',
+    ]) {
+      assert.ok(homeHtml.includes(imgPath), `Expected homepage HTML to include ${imgPath}`);
+    }
 
     // 2. Unauthenticated access must fail closed with 401
     for (const [method, path] of [
@@ -360,6 +376,208 @@ test('Next.js HTTP API, Clerk-sync, RBAC, NLP analysis, and security headers int
     assert.equal(blacklistRes.status, 200);
     const blacklistItems = (await blacklistRes.json()).items;
     assert.ok(blacklistItems.some((b) => b.target === 'fraud-test@ybl'));
+
+    // 6. Local Auth Flow: signup, login, cookie-authenticated history, forgot/reset password, logout revocation, admin demo login
+    const extractLocalCookie = (res) => {
+      const setCookies =
+        typeof res.headers.getSetCookie === 'function'
+          ? res.headers.getSetCookie()
+          : [res.headers.get('set-cookie')].filter(Boolean);
+      const raw = setCookies.find((c) => c.startsWith('safebank_local_session='));
+      assert.ok(raw, 'Expected safebank_local_session Set-Cookie header');
+      assert.ok(raw.includes('HttpOnly'), 'Expected HttpOnly flag on session cookie');
+      assert.ok(raw.includes('SameSite=Lax'), 'Expected SameSite=Lax flag on session cookie');
+      assert.ok(raw.includes('Path=/'), 'Expected Path=/ flag on session cookie');
+      return raw.split(';')[0];
+    };
+
+    // Weak password rejected on signup
+    const weakSignupRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'signup',
+        name: 'Short Pass',
+        email: 'weak@safebank.local',
+        password: 'short',
+      }),
+    });
+    assert.equal(weakSignupRes.status, 400);
+
+    // Valid signup (and verify privilege escalation via client role field is ignored)
+    const localSignupRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'signup',
+        name: 'Kavita Mehta',
+        email: 'kavita.local@safebank.local',
+        city: 'Surat, Gujarat',
+        password: 'MySecretPassword123',
+        role: 'admin',
+      }),
+    });
+    assert.equal(localSignupRes.status, 201);
+    const localSignupBody = await localSignupRes.json();
+    assert.equal(localSignupBody.authenticated, true);
+    assert.equal(localSignupBody.user.email, 'kavita.local@safebank.local');
+    assert.equal(localSignupBody.user.role, 'user');
+    const userCookie = extractLocalCookie(localSignupRes);
+
+    // GET /api/auth/local hydrates user from cookie
+    const localMeRes = await fetch(`${baseUrl}/api/auth/local`, {
+      headers: { Cookie: userCookie },
+    });
+    assert.equal(localMeRes.status, 200);
+    const localMeBody = await localMeRes.json();
+    assert.equal(localMeBody.user.email, 'kavita.local@safebank.local');
+
+    // Cookie-authenticated /api/analyze persists to /api/history
+    const cookieAnalyzeRes = await fetch(`${baseUrl}/api/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: userCookie },
+      body: JSON.stringify({
+        type: 'SMS',
+        text: 'Urgent: Your PAN KYC expired, share OTP at http://sbi-kyc-update.com',
+      }),
+    });
+    assert.equal(cookieAnalyzeRes.status, 200);
+
+    const cookieHistoryRes = await fetch(`${baseUrl}/api/history`, {
+      headers: { Cookie: userCookie },
+    });
+    assert.equal(cookieHistoryRes.status, 200);
+    const cookieHistoryBody = await cookieHistoryRes.json();
+    assert.ok(cookieHistoryBody.items.length >= 1);
+
+    // Non-admin local user must still receive 403 on admin endpoints
+    const nonAdminCookieRes = await fetch(`${baseUrl}/api/admin/reports`, {
+      headers: { Cookie: userCookie },
+    });
+    assert.equal(nonAdminCookieRes.status, 403);
+
+    // Non-enumerating forgot-password for unknown email
+    const unknownForgotRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'forgot-password',
+        email: 'nobody-here@safebank.local',
+      }),
+    });
+    assert.equal(unknownForgotRes.status, 200);
+    const unknownForgotBody = await unknownForgotRes.json();
+    assert.equal(unknownForgotBody.ok, true);
+    assert.equal(unknownForgotBody.devResetToken, undefined);
+
+    // Forgot-password for existing local user returns devResetToken in non-production
+    const forgotRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'forgot-password',
+        email: 'kavita.local@safebank.local',
+      }),
+    });
+    assert.equal(forgotRes.status, 200);
+    const forgotBody = await forgotRes.json();
+    assert.equal(forgotBody.ok, true);
+    assert.ok(forgotBody.devResetToken, 'Expected devResetToken in non-production');
+
+    // Reset password revokes existing sessions and updates password
+    const resetRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'reset-password',
+        token: forgotBody.devResetToken,
+        newPassword: 'UpdatedPassword@2026',
+      }),
+    });
+    assert.equal(resetRes.status, 200);
+
+    // Previous cookie must be revoked after password reset
+    const postResetHistoryRes = await fetch(`${baseUrl}/api/history`, {
+      headers: { Cookie: userCookie },
+    });
+    assert.equal(postResetHistoryRes.status, 401);
+
+    // Old password rejected, new password accepted
+    const oldLoginRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'login',
+        email: 'kavita.local@safebank.local',
+        password: 'MySecretPassword123',
+      }),
+    });
+    assert.equal(oldLoginRes.status, 401);
+
+    const newLoginRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'login',
+        email: 'kavita.local@safebank.local',
+        password: 'UpdatedPassword@2026',
+      }),
+    });
+    assert.equal(newLoginRes.status, 200);
+    const freshUserCookie = extractLocalCookie(newLoginRes);
+
+    // Logout revokes the session cookie in DB
+    const logoutRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: freshUserCookie },
+      body: JSON.stringify({ action: 'logout' }),
+    });
+    assert.equal(logoutRes.status, 200);
+    const logoutSetCookie =
+      typeof logoutRes.headers.getSetCookie === 'function'
+        ? logoutRes.headers.getSetCookie().join('; ')
+        : logoutRes.headers.get('set-cookie') || '';
+    assert.ok(logoutSetCookie.includes('Max-Age=0'));
+
+    const revokedReplayRes = await fetch(`${baseUrl}/api/history`, {
+      headers: { Cookie: freshUserCookie },
+    });
+    assert.equal(revokedReplayRes.status, 401);
+
+    // Seeded demo accounts: guardian@safebank.local & admin@safebank.local
+    const guardianLoginRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'login',
+        email: 'guardian@safebank.local',
+        password: 'SafeBank@2026',
+      }),
+    });
+    assert.equal(guardianLoginRes.status, 200);
+    const guardianBody = await guardianLoginRes.json();
+    assert.equal(guardianBody.user.role, 'user');
+
+    const adminLoginRes = await fetch(`${baseUrl}/api/auth/local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'login',
+        email: 'admin@safebank.local',
+        password: 'Admin@2026',
+      }),
+    });
+    assert.equal(adminLoginRes.status, 200);
+    const adminBody = await adminLoginRes.json();
+    assert.equal(adminBody.user.role, 'admin');
+    const adminCookie = extractLocalCookie(adminLoginRes);
+
+    const cookieAdminReportsRes = await fetch(`${baseUrl}/api/admin/reports`, {
+      headers: { Cookie: adminCookie },
+    });
+    assert.equal(cookieAdminReportsRes.status, 200);
+    const cookieAdminReports = await cookieAdminReportsRes.json();
+    assert.ok(Array.isArray(cookieAdminReports.items) && cookieAdminReports.items.length >= 1);
   } finally {
     killProcessTree(child.pid);
   }

@@ -1,11 +1,16 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { db, type AppUserRecord } from '@/lib/db';
+import {
+  extractLocalSessionCookie,
+  isLocalAuthAllowed,
+  verifyLocalSessionToken,
+} from '@/lib/localSession';
 
 export interface AuthenticatedContext {
   user: AppUserRecord;
   sessionId: string;
-  authSource: 'clerk' | 'test-harness';
+  authSource: 'clerk' | 'test-harness' | 'local-session';
 }
 
 function parseAdminEmails(): Set<string> {
@@ -25,7 +30,7 @@ function resolveUserRole(clerkRole: unknown, email: string, existingRole?: strin
   return 'user';
 }
 
-function hashSessionToken(rawToken: string): string {
+export function hashSessionToken(rawToken: string): string {
   return createHash('sha256').update(rawToken).digest('hex');
 }
 
@@ -149,7 +154,62 @@ export async function getAuthenticatedAppUser(
     return { user, sessionId, authSource: 'test-harness' };
   }
 
-  // In test mode without valid signed test headers, strictly fail closed (unauthenticated)
+  // Local credential session fallback when Clerk is not configured (and never when sk_live_)
+  if (isLocalAuthAllowed() && req) {
+    const rawCookie = extractLocalSessionCookie(req);
+    if (rawCookie) {
+      const payload = verifyLocalSessionToken(rawCookie);
+      if (payload) {
+        const sessionToken = hashSessionToken(payload.sid);
+        const session = await db.userSession.findUnique({
+          where: { sessionToken },
+        });
+        if (
+          session &&
+          session.userId === payload.uid &&
+          !session.revokedAt &&
+          new Date(session.expiresAt).getTime() > Date.now()
+        ) {
+          const existingUser = await db.user.findUnique({ where: { id: payload.uid } });
+          if (existingUser && existingUser.isActive) {
+            let resolvedUser = existingUser;
+            if (
+              profileOverrides &&
+              (profileOverrides.name !== undefined ||
+                profileOverrides.phone !== undefined ||
+                profileOverrides.city !== undefined)
+            ) {
+              resolvedUser = await db.user.update({
+                where: { id: existingUser.id },
+                data: {
+                  name:
+                    profileOverrides.name !== undefined
+                      ? profileOverrides.name || null
+                      : existingUser.name,
+                  phone:
+                    profileOverrides.phone !== undefined
+                      ? profileOverrides.phone || null
+                      : existingUser.phone,
+                  city:
+                    profileOverrides.city !== undefined
+                      ? profileOverrides.city || null
+                      : existingUser.city,
+                  lastLoginAt: new Date(),
+                },
+              });
+            }
+            return {
+              user: resolvedUser,
+              sessionId: payload.sid,
+              authSource: 'local-session',
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // In test mode without valid signed test headers or valid local session, strictly fail closed
   if (isTestHarnessAllowed()) {
     return null;
   }

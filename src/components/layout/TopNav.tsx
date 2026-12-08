@@ -5,6 +5,7 @@ import { Globe, ShieldCheck, ChevronDown, User, Menu, HelpCircle } from 'lucide-
 import { SUPPORTED_LANGUAGES } from '@/data/mockData';
 import {
   SafeSignInButton,
+  SafeSignUpButton,
   SafeUserButton,
   useSafeUser,
 } from '@/components/providers/SafeClerkProvider';
@@ -110,17 +111,20 @@ export default function TopNav({
           </div>
         </div>
 
-        {/* Clerk Auth Integration */}
+        {/* Auth Integration */}
         <div className="pl-2 border-l border-slate-200 flex items-center gap-2">
           {isSignedIn ? (
             <SafeUserButton />
           ) : (
-            <SafeSignInButton>
-              <button className="bg-[#5345ED] hover:bg-[#4335dc] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer">
-                <User className="w-3.5 h-3.5" />
-                <span>{t.topNav.signIn}</span>
-              </button>
-            </SafeSignInButton>
+            <>
+              <SafeSignInButton>
+                <span className="bg-[#5345ED] hover:bg-[#4335dc] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-xs inline-flex items-center gap-1.5 cursor-pointer">
+                  <User className="w-3.5 h-3.5" />
+                  <span>{t.topNav.signIn}</span>
+                </span>
+              </SafeSignInButton>
+              <SafeSignUpButton />
+            </>
           )}
         </div>
       </div>

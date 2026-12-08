@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none" role="img" aria-labelledby="adminTitle">
+  <title id="adminTitle">Admin Threat Intelligence and Blacklist</title>
+  <rect width="180" height="120" rx="18" fill="#F1F5F9"/>
+  <rect x="24" y="20" width="132" height="80" rx="14" fill="#1E293B"/>
+  <rect x="36" y="34" width="48" height="10" rx="5" fill="#5345ED"/>
+  <rect x="36" y="52" width="108" height="14" rx="5" fill="#334155"/>
+  <circle cx="46" cy="59" r="3" fill="#EF4444"/>
+  <rect x="55" y="57" width="64" height="4" rx="2" fill="#E2E8F0"/>
+  <rect x="36" y="72" width="108" height="14" rx="5" fill="#334155"/>
+  <circle cx="46" cy="79" r="3" fill="#10B981"/>
+  <rect x="55" y="77" width="52" height="4" rx="2" fill="#CBD5E1"/>
+  <circle cx="144" cy="34" r="14" fill="#5345ED"/>
+  <path d="M144 26 L151 29 V34 C151 38 148 41 144 43 C140 41 137 38 137 34 V29 L144 26 Z" fill="#FFFFFF"/>
+</svg>
